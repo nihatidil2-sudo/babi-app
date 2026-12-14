@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Babi: hayalini paylaş, ihtiyacı duyur</title>
+<meta name="description" content="Babi, insanların bir hayalini ya da bir ihtiyacını paylaştığı, diğerlerinin zaman, eşya, bilgi veya maddi destek sözü verebildiği Türkçe bir dayanışma uygulamasıdır. Kartlar üzerinde destek sayısı ilerleme çubuğuyla görünür. Mavi ve safran tonlarında, mobil uyumlu. Yardımlaşma panosu gibi çalışır.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef4f6;--card:#fff;--ink:#12304a;--mute:#58728a;--line:#d3e0e7;--acc:#f2b134;--acc-ink:#3a2a00;--ok:#1f7a5c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1a26;--card:#13293b;--ink:#e6f0f6;--mute:#93aec2;--line:#24415a;--ok:#4fd1a1;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1a26;--card:#13293b;--ink:#e6f0f6;--mute:#93aec2;--line:#24415a;--ok:#4fd1a1;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:2.1rem;line-height:1.1;font-weight:800;margin:8px 0 6px;letter-spacing:-.02em}
+.lead{color:var(--mute);margin:0 0 18px}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:9px 6px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card h3{margin:0 0 4px;font-size:1.15rem}
+.meta{color:var(--mute);font-size:.88rem;margin:0 0 8px}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.bar.done i{background:var(--ok)}
+.cnt{font-size:.88rem;color:var(--mute);display:flex;justify-content:space-between}
+.btn{border:0;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:700;padding:10px 16px;border-radius:10px;cursor:pointer}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn.ghost[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:7px 12px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.help{display:none;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+.help.open{display:block}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.fab{position:sticky;bottom:12px;display:block;width:100%;margin-top:8px;padding:14px;font-size:1rem;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.thanks{color:var(--ok);font-weight:600;margin-top:8px}
+.note{color:var(--mute);font-size:.82rem;margin-top:20px}
+.tag{display:inline-block;font-size:.8rem;font-weight:600;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 8px;margin-right:6px}
+#form{display:none}
+#form.open{display:block}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<main>
+<h1>Babi</h1>
+<p class="lead">Birinin hayali ya da ihtiyacı, başka birinin zamanı, bilgisi ya da elindeki fazlalıkla buluşur.</p>
+
+<div id="auth" class="row" style="margin:0 0 14px"></div>
+<div class="tabs" role="tablist">
+  <button role="tab" id="t-hayal" aria-selected="true">Hayaller</button>
+  <button role="tab" id="t-ihtiyac" aria-selected="false">İhtiyaçlar</button>
+  <button role="tab" id="t-bitti" aria-selected="false">Gerçekleşenler</button>
+</div>
+<div class="row" style="margin:0 0 14px"><select id="cf" aria-label="Şehir seç" style="flex:1;width:auto"></select><select id="kf" aria-label="Kategori seç" style="flex:1;width:auto"><option value="">Tüm kategoriler</option><option>Eğitim</option><option>Sağlık</option><option>Sanat</option><option>Spor</option><option>Barınma</option><option>Diğer</option></select><input id="q" type="search" placeholder="Mahalle veya şehir ara" aria-label="Mahalle veya şehir ara" style="flex:1 1 100%;width:auto;min-width:0"></div>
+
+<section id="list" aria-live="polite"></section>
+
+<section id="form" class="card">
+  <h3>Paylaşmak istediğin şey</h3>
+  <label for="f-type">Tür</label>
+  <select id="f-type"><option value="hayal">Bir hayalim var</option><option value="ihtiyac">Bir ihtiyacım var</option></select>
+  <label for="f-cat">Kategori</label>
+  <select id="f-cat"><option>Eğitim</option><option>Sağlık</option><option>Sanat</option><option>Spor</option><option>Barınma</option><option>Diğer</option></select>
+  <label for="f-name">Adın (ya da takma adın)</label>
+  <input id="f-name" maxlength="30">
+  <label for="f-city">Şehir</label>
+  <input id="f-city" maxlength="30">
+  <label for="f-hood">Mahalle</label>
+  <input id="f-hood" maxlength="30">
+  <label for="f-title">Kısaca ne?</label>
+  <input id="f-title" maxlength="70" placeholder="Örn. Köy çocukları için kitaplık kurmak">
+  <label for="f-desc">Biraz anlat</label>
+  <textarea id="f-desc" rows="3" maxlength="300"></textarea>
+  <label for="f-need">Kaç kişinin desteği işini görür?</label>
+  <input id="f-need" type="number" min="1" max="50" value="5">
+  <div class="row"><button class="btn" id="f-save">Yayınla</button><button class="btn ghost" id="f-cancel">Vazgeç</button></div>
+  <p id="f-err" class="meta" role="alert"></p>
+</section>
+
+<button class="btn fab" id="add">Hayalini ya da ihtiyacını paylaş</button>
+<p class="note">Örnek kartlar olabilir. Paylaşımlar ortak panoda, bu sayfaya erişen herkese görünür. Gerçekleşti düğmesi yalnızca kendi paylaştığın kartlarda görünür. İletişim bilgisi ya da açık adres yazma.</p>
+</main>
+
+<script>
+const KINDS=["Zaman","Eşya","Bilgi","Maddi"];
+const SEED=[
+{id:"s1",type:"hayal",cat:"Eğitim",name:"Elif",city:"İzmir",hood:"Karşıyaka",title:"Mahallemizde ücretsiz bir kitap köşesi kurmak",desc:"Boş duran bir vitrini raf ve kitaplarla doldurmak istiyorum.",need:8,help:[{k:"Eşya"},{k:"Eşya"},{k:"Zaman"}]},
+{id:"s2",type:"hayal",cat:"Spor",name:"Murat",city:"Ankara",hood:"Çankaya",title:"İlk maratonumu koşmak",desc:"Haftada üç gün birlikte koşacak, tecrübeli bir antrenman arkadaşı arıyorum.",need:3,help:[{k:"Bilgi"}]},
+{id:"s3",type:"ihtiyac",cat:"Barınma",name:"Havva Teyze",city:"Kars",hood:"Yenişehir",title:"Kışlık kömür ve battaniye",desc:"Yalnız yaşıyorum, bu kış ısınma konusunda destek lazım.",need:6,help:[{k:"Eşya"},{k:"Maddi"},{k:"Eşya"},{k:"Zaman"}]},
+{id:"s4",type:"ihtiyac",cat:"Eğitim",name:"Can",city:"İzmir",hood:"Bornova",title:"Üniversite sınavı için matematik özel ders",desc:"Haftada bir saat konu anlatacak gönüllü bir öğretmen veya öğrenci.",need:2,help:[]},
+{id:"s5",type:"hayal",cat:"Sanat",name:"Zeynep",city:"Ankara",hood:"Çankaya",title:"Mahalle çocuklarıyla bir resim sergisi açmak",desc:"Sergi geçen ay açıldı. Boya, çerçeve ve salon için söz veren herkese teşekkürler.",need:5,help:[{k:"Eşya"},{k:"Eşya"},{k:"Zaman"},{k:"Bilgi"},{k:"Maddi"}],thanks:"Kitap, boya ve emek veren herkese çok teşekkür ederim.",done:true}
+];
+let items=[],tab="hayal",loading=true,posts=[],pledges=[],likes=[],cmts=[],OPEN={},DR={},LB={},RE={},NM="",DB=null,ME=null,FL=null;
+function build(){const c={};pledges.forEach(p=>{c[p.postId]=(c[p.postId]||0)+1});const L={},LM={},C={};likes.forEach(l=>{L[l.postId]=(L[l.postId]||0)+1;if(ME&&l.u===ME)LM[l.postId]=1});cmts.forEach(m=>{(C[m.postId]=C[m.postId]||[]).push(m)});
+items=posts.map(p=>({...p,mine:!!ME&&p.owner===ME,help:new Array((+p.h0||0)+(c[p.id]||0)),lk:L[p.id]||0,liked:!!LM[p.id],cm:(C[p.id]||[]).sort((a,b)=>(a.at||0)-(b.at||0))}))}
+const okId=d=>/^[\w-]+$/.test(d.id);
+const FBCFG={apiKey:"YAPIŞTIR",authDomain:"YAPIŞTIR",projectId:"YAPIŞTIR",appId:"YAPIŞTIR"};
+const FBON=FBCFG.apiKey!=="YAPIŞTIR";let AUTH=null;
+function authUI(){const a=$("auth");if(!a)return;if(!FBON){a.innerHTML="";return}
+a.innerHTML=ME?'<button class="chip" id="so">Çıkış yap</button>':'<button class="btn" id="si">Google ile giriş yap</button>';
+const si=$("si"),so=$("so");if(si)si.onclick=()=>AUTH.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>{si.textContent="Giriş yapılamadı, tekrar dene"});if(so)so.onclick=()=>AUTH.signOut()}
+(async()=>{
+if(FBON){try{firebase.initializeApp(FBCFG);DB=firebase.firestore();AUTH=firebase.auth();AUTH.onAuthStateChanged(u=>{ME=u?u.uid:null;authUI();build();render()})}catch(e){DB=null}}
+if(!DB){loading=false;posts=SEED.map(s=>({...s,owner:"ornek",h0:s.help.length}));build();render();return}
+const err=()=>{loading=false;render()};
+DB.collection("posts").onSnapshot(s=>{posts=s.docs.filter(okId).map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.at||0)-(a.at||0));loading=false;build();render()},err);
+DB.collection("pledges").onSnapshot(s=>{pledges=s.docs.map(d=>d.data());build();render()},err);
+DB.collection("likes").onSnapshot(s=>{likes=s.docs.map(d=>({...d.data(),_id:d.id}));build();render()},err);
+DB.collection("comments").onSnapshot(s=>{cmts=s.docs.filter(okId).map(d=>({...d.data(),_id:d.id}));build();render()},err)})();
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+async function shareText(tx,btn){const u=/^https?:/.test(location.href)?location.href:"";
+  try{if(navigator.share){await navigator.share({title:"Babi",text:tx,url:u||undefined});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText((tx+" "+u).trim());btn.textContent="Kopyalandı";return}catch(e){}
+  btn.textContent="Aşağıdan kopyala";const r=btn.parentElement;if(!r.nextElementSibling||!r.nextElementSibling.classList.contains("sh"))r.insertAdjacentHTML("afterend",'<input class="sh" readonly aria-label="Paylaşım metni" style="margin-top:10px" value="'+esc((tx+" "+u).trim())+'">');const s=r.nextElementSibling;s.focus();s.select()}
+function loc(i){return [i.hood,i.city].filter(Boolean).map(esc).join(", ")}
+function doneCard(i){return `<article class="card"><h3>${esc(i.title)}</h3><p class="meta"><span class="tag" style="background:var(--ok);color:var(--bg);border-color:var(--ok)">Gerçekleşti</span>${i.cat?`<span class="tag">${esc(i.cat)}</span>`:""}${esc(i.name)}${loc(i)?" ("+loc(i)+")":""}</p><p style="margin:0">${esc(i.desc)}</p>${i.thanks?`<p style="margin:10px 0 0"><b>Teşekkür notu:</b> ${esc(i.thanks)}</p>`:""}<p class="cnt" style="margin-top:8px">${i.help.length} kişi destek oldu</p><div class="row">${soc(i)}<button class="btn ghost" data-share="${i.id}">Paylaş</button></div>${cbox(i)}</article>`}
+function soc(i){return `<button class="btn ghost" data-like="${i.id}" aria-pressed="${i.liked}" aria-label="Beğen">${i.liked?"♥":"♡"} ${i.lk}</button><button class="btn ghost" data-cm="${i.id}">Yorum (${i.cm.length})</button>`}
+function cl(i){const one=m=>`<p class="meta" style="margin:0 0 8px"><b>${esc(m.name||"Biri")}</b>: ${esc(m.text)} <button class="chip" style="padding:2px 8px;font-size:.8rem" data-cre="${m._id}" data-p="${i.id}">Yanıtla</button>${ME&&(m.u===ME||i.mine)?` <button class="chip" style="padding:2px 8px;font-size:.8rem" data-cdel="${m._id}">Sil</button>`:""}</p>`;
+return i.cm.filter(m=>!m.re).map(m=>one(m)+i.cm.filter(r=>r.re===m._id).map(r=>`<div style="margin-left:18px">${one(r)}</div>`).join("")).join("")}
+function cbox(i){return `<div class="help${OPEN[i.id]?" open":""}" id="c-${i.id}">${cl(i)}<input maxlength="30" placeholder="Adın (ya da takma adın)" aria-label="Adın" data-draft="n-${i.id}" value="${esc(NM)}" style="margin-bottom:8px">${RE[i.id]?`<p class="meta" style="margin:0 0 6px">↳ ${esc(RE[i.id].name)} adlı kişiye yanıt <button class="chip" data-cx="${i.id}">Vazgeç</button></p>`:""}<input maxlength="200" placeholder="Bir yorum yaz" aria-label="Yorum" data-draft="${i.id}" value="${esc(DR[i.id]||"")}"><div class="row"><button class="btn" data-csend="${i.id}">Gönder</button></div><p class="meta" id="ce-${i.id}" role="alert"></p></div>`}
+function render(){const af=(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.draft)||"";
+  $("t-hayal").setAttribute("aria-selected",tab==="hayal");
+  $("t-ihtiyac").setAttribute("aria-selected",tab==="ihtiyac");
+  $("t-bitti").setAttribute("aria-selected",tab==="bitti");
+  const cs=[...new Set(items.map(i=>(i.city||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
+  const cf=$("cf"),cur=cf.value;cf.innerHTML='<option value="">Tüm şehirler</option>'+cs.map(c=>`<option>${esc(c)}</option>`).join("");cf.value=cs.includes(cur)?cur:"";
+  const q=$("q").value.trim().toLocaleLowerCase("tr");
+  const list=items.filter(i=>(tab==="bitti"?i.done:!i.done&&i.type===tab)&&(!cf.value||(i.city||"")===cf.value)&&(!$("kf").value||i.cat===$("kf").value)&&(!q||((i.city||"")+" "+(i.hood||"")).toLocaleLowerCase("tr").includes(q)));
+  if(!list.length){$("list").innerHTML=loading?'<div class="card"><p class="meta">Yükleniyor…</p></div>':(q||cf.value||$("kf").value)?'<div class="card"><h3>Bu konumda sonuç yok</h3><p class="meta">Aramayı kısaltmayı dene, örneğin yalnızca şehir adını yaz.</p></div>':'<div class="card"><h3>Burada henüz kimse yok</h3><p class="meta">İlk paylaşımı sen yap, aşağıdaki düğmeye dokun.</p></div>';return}
+  $("list").innerHTML=list.map(i=>{
+    if(i.done)return doneCard(i);const n=i.help.length,pct=Math.min(100,Math.round(n/i.need*100)),done=n>=i.need;
+    return `<article class="card" data-id="${i.id}">
+      <h3>${esc(i.title)}</h3>
+      <p class="meta"><span class="tag">${i.type==="hayal"?"Hayal":"İhtiyaç"}</span>${i.cat?`<span class="tag">${esc(i.cat)}</span>`:""}${esc(i.name)}${loc(i)?" ("+loc(i)+")":""}</p>
+      <p style="margin:0">${esc(i.desc)}</p>
+      <div class="bar${done?" done":""}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+      <div class="cnt"><span>${n} destek sözü</span><span>${done?"Hedefe ulaşıldı":"Hedef: "+i.need}</span></div>
+      <div class="row"><button class="btn" data-open="${i.id}">Destek ol</button>${soc(i)}<button class="btn ghost" data-share="${i.id}">Paylaş</button>${i.mine?`<button class="btn ghost" data-done="${i.id}">${i.type==="hayal"?"Hayalim gerçekleşti":"İhtiyacım karşılandı"}</button>`:""}</div>
+      ${cbox(i)}<div class="help" id="h-${i.id}">
+        <p class="meta" style="margin-top:0">Nasıl destek olabilirsin?</p>
+        <div class="row" style="margin-top:0">${KINDS.map(k=>`<button class="chip" aria-pressed="false" data-kind="${k}">${k}</button>`).join("")}</div>
+        <div class="row"><button class="btn" data-send="${i.id}">Söz ver</button></div>
+        <p class="thanks" id="th-${i.id}" role="status"></p>
+      </div></article>`}).join("");
+  if(FL){const b=$("h-"+FL.id);if(b){b.classList.add("open");$("th-"+FL.id).textContent=FL.msg}}
+  if(af){const e=document.querySelector('[data-draft="'+af+'"]');if(e){e.focus();const n=e.value.length;e.setSelectionRange(n,n)}}
+}
+
+$("t-hayal").onclick=()=>{tab="hayal";render()};
+$("t-ihtiyac").onclick=()=>{tab="ihtiyac";render()};
+$("t-bitti").onclick=()=>{tab="bitti";render()};
+$("q").oninput=render;
+$("list").addEventListener("input",e=>{const k=e.target.dataset.draft;if(!k)return;if(k.startsWith("n-"))NM=e.target.value;else DR[k]=e.target.value});
+$("cf").onchange=render;
+$("kf").onchange=render;
+
+$("list").addEventListener("click",e=>{
+  const t=e.target;
+  if(t.dataset.like){const id=t.dataset.like;if(!DB||!ME||LB[id])return;LB[id]=1;const mine=likes.find(l=>l.postId===id&&l.u===ME);(mine?DB.collection("likes").doc(mine._id).delete():DB.collection("likes").add({postId:id,u:ME})).catch(()=>{}).finally(()=>{delete LB[id]});return}
+  if(t.dataset.cre){const c=cmts.find(x=>x._id===t.dataset.cre);if(!c)return;const pid=t.dataset.p;RE[pid]={id:c.re||c._id,name:c.name||"Biri"};OPEN[pid]=true;render();const f=document.querySelector('[data-draft="'+pid+'"]');if(f)f.focus();return}
+  if(t.dataset.cx){delete RE[t.dataset.cx];render();return}
+  if(t.dataset.cdel){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Emin misin?";return}const id=t.dataset.cdel;if(!DB)return;cmts.filter(x=>x._id===id||x.re===id).forEach(x=>DB.collection("comments").doc(x._id).delete().catch(()=>{}));return}
+  if(t.dataset.cm){const id=t.dataset.cm;OPEN[id]=!OPEN[id];const b=$("c-"+id);if(b)b.classList.toggle("open",!!OPEN[id]);return}
+  if(t.dataset.csend){const id=t.dataset.csend,v=(DR[id]||"").trim(),er=$("ce-"+id);if(!DB||!ME){er.textContent="Yorum için önce giriş yapman gerekiyor.";return}if(!v){er.textContent="Önce bir şey yaz.";return}er.textContent="";DR[id]="";const inp=document.querySelector('[data-draft="'+id+'"]');if(inp)inp.value="";DB.collection("comments").add({postId:id,text:v.slice(0,200),name:NM.trim().slice(0,30),u:ME,at:Date.now(),re:RE[id]?RE[id].id:null}).then(()=>{if(RE[id]){delete RE[id];render()}}).catch(()=>{DR[id]=v;if(inp)inp.value=v;er.textContent="Gönderilemedi, tekrar dene."});return}
+  if(t.dataset.share){const it=items.find(x=>x.id===t.dataset.share);if(it)shareText((it.type==="hayal"?"Bir hayal: ":"Bir ihtiyaç: ")+it.title+(it.city?" ("+it.city+")":"")+". Babi'de destek bekliyor.",t);return}
+  if(t.dataset.done){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Evet, tamamlandı";t.parentElement.insertAdjacentHTML("afterend",'<input id="n-'+t.dataset.done+'" maxlength="140" aria-label="Teşekkür notu" placeholder="Destek olanlara kısa bir teşekkür notu (isteğe bağlı)" style="margin-top:10px">');$("n-"+t.dataset.done).focus();return}const d=items.find(x=>x.id===t.dataset.done);if(!d||!d.mine)return;const nv=$("n-"+t.dataset.done);if(!DB)return;DB.collection("posts").doc(d.id).update({done:true,thanks:nv?nv.value.trim():""}).then(()=>{tab="bitti";render()}).catch(()=>{});return}
+  else if(t.dataset.open){$("h-"+t.dataset.open).classList.toggle("open")}
+  else if(t.dataset.kind){
+    t.parentElement.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed","false"));
+    t.setAttribute("aria-pressed","true");
+  }else if(t.dataset.send){
+    const id=t.dataset.send,box=$("h-"+id),sel=box.querySelector('.chip[aria-pressed="true"]');
+    if(!sel){$("th-"+id).textContent="Önce bir destek türü seç.";return}
+    if(!DB||!ME){$("th-"+id).textContent="Söz vermek için önce giriş yapman gerekiyor.";return}
+    DB.collection("pledges").add({postId:id,k:sel.dataset.kind,at:Date.now(),u:ME}).then(()=>{FL={id,msg:"Teşekkürler! Sözün kaydedildi."};render();setTimeout(()=>{FL=null},4000)}).catch(()=>{$("th-"+id).textContent="Kaydedilemedi, tekrar dene."});
+  }
+});
+
+$("add").onclick=()=>{$("form").classList.add("open");$("f-name").focus();$("form").scrollIntoView({behavior:"smooth",block:"start"})};
+$("f-cancel").onclick=()=>$("form").classList.remove("open");
+$("f-save").onclick=()=>{
+  const name=$("f-name").value.trim(),city=$("f-city").value.trim(),hood=$("f-hood").value.trim(),title=$("f-title").value.trim(),desc=$("f-desc").value.trim(),need=parseInt($("f-need").value,10),type=$("f-type").value;
+  if(!name||!title){$("f-err").textContent="Adını ve başlığı yazman gerekiyor.";return}
+  if(!(need>=1)){$("f-err").textContent="Destek sayısı en az 1 olmalı.";return}
+  if(!DB||!ME){$("f-err").textContent="Paylaşmak için önce giriş yapman gerekiyor.";return}DB.collection("posts").add({owner:ME,at:Date.now(),h0:0,cat:$("f-cat").value,type,name,city,hood,title,desc,need:Math.min(need,50)}).catch(()=>{});
+  ["f-name","f-city","f-hood","f-title","f-desc"].forEach(i=>$(i).value="");$("f-err").textContent="";
+  $("form").classList.remove("open");tab=type;render();window.scrollTo({top:0,behavior:"smooth"});
+};
+render();
+</script>
+</body>
+</html>
